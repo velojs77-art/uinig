@@ -382,7 +382,7 @@ end
 Lib.Changelog = {
     version = "1.5",
     notes = {
-        { tag = "NEW", title = "Config manager", text = "The Configs tab is rebuilt to match the rest of the menu: an overview card with stat tiles, a searchable library with risk tags, a selected panel with a risk switch, autoload switch, Load, Combat Only, Menu Only, Overwrite, Duplicate and Delete, a new config box with a live name check, Export / Import sharing and quick actions. Overwrite and Delete ask twice. The old config boxes come back automatically if the manager cannot be built." },
+        { tag = "NEW", title = "Config manager", text = "The Configs tab is rebuilt to match the rest of the menu: an overview card with stat tiles, a searchable library with risk tags, a selected panel with a risk switch, autoload switch, Load, Combat Only, Menu Only, Overwrite, Duplicate and Delete, a new config box with a live name check, Export / Import sharing and quick actions. Overwrite and Delete ask twice, and the armed button turns red. Risk and share selectors slide, buttons are glossy and press in, the overview has a live dot, a moving sheen and stat meters, and the library rows animate when you pick one. The old config boxes come back automatically if the manager cannot be built." },
         { tag = "NEW", title = "Auto Connect: Single Hit", text = "New Single Hit option. Auto Connect connects once per click, and only if your own punch did not land. It ignores Extra Hits. Off by default." },
         { tag = "NEW", title = "Toggle feedback", text = "A short notification confirms every feature you switch on or off, including ones switched by keybinds." },
         { tag = "IMPROVED", title = "Cleaner overlays", text = "The watermark and the target HUD use a tidier layout with dimmer secondary text." },
@@ -4909,6 +4909,24 @@ do
         return C:Lerp(Color3.new(1, 1, 1), T)
     end
 
+    -- readable text on a colour: dark on light fills, white on dark ones
+    local function Ink(C)
+        local L = 0.2126 * C.R + 0.7152 * C.G + 0.0722 * C.B
+        if L > 0.55 then
+            return Color3.fromRGB(20, 20, 20)
+        end
+        return Color3.new(1, 1, 1)
+    end
+
+    -- T is a lightening amount for accent-coloured things, or "ink" for text that sits on the accent
+    local function Tone(T, Ac)
+        Ac = Ac or Accent()
+        if T == "ink" then
+            return Ink(Ac)
+        end
+        return Mix(Ac, T or 0)
+    end
+
     local function HexOf(C)
         return string.format(
             "#%02X%02X%02X",
@@ -4920,7 +4938,7 @@ do
 
     local function Reg(Obj, Prop, T)
         Rt.CfgReg[#Rt.CfgReg + 1] = { Obj, Prop, T or 0 }
-        Obj[Prop] = Mix(Accent(), T or 0)
+        Obj[Prop] = Tone(T)
     end
 
     function Fn.CfgTheme()
@@ -4930,7 +4948,7 @@ do
             Rt.CfgHex = HexOf(Ac)
             for dih, R in ipairs(Rt.CfgReg) do
                 if R[1].Parent then
-                    R[1][R[2]] = Mix(Ac, R[3])
+                    R[1][R[2]] = Tone(R[3], Ac)
                 end
             end
             Rt.CfgSig = ""
@@ -5037,7 +5055,36 @@ do
         end)
     end
 
-    -- Kind: "accent" (filled, dark ink like the stock buttons), "ghost" (panel), "danger"
+    -- a looping tween (pulses, sweeps); never allowed to break the build
+    local function Loop(Obj, Time, Goal, Delay)
+        pcall(function()
+            Sv.Tween:Create(Obj, TweenInfo.new(Time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, Delay or 0), Goal):Play()
+        end)
+    end
+
+    -- a soft white highlight across the top half, drawn over the fill
+    local function Gloss(Parent, Radius, Strength)
+        local G = N("Frame", {
+            Name = "Gloss",
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BackgroundTransparency = 0,
+            BorderSizePixel = 0,
+            Active = false,
+        }, Parent)
+        N("UICorner", { CornerRadius = UDim.new(0, Radius) }, G)
+        N("UIGradient", {
+            Rotation = 90,
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1 - Strength),
+                NumberSequenceKeypoint.new(0.55, 1),
+                NumberSequenceKeypoint.new(1, 1),
+            }),
+        }, G)
+        return G
+    end
+
+    -- Kind: "accent" (filled), "ghost" (panel), "danger". Accent text turns white on dark accents.
     local function MkBtn(Parent, Text, Kind, Click)
         local B = N("TextButton", {
             Text = Text,
@@ -5052,27 +5099,31 @@ do
             BackgroundTransparency = 0.1,
         }, Parent)
         N("UICorner", { CornerRadius = UDim.new(0, 7) }, B)
-        local S
-        local Idle = 0.5
+        local Pop = N("UIScale", { Scale = 1 }, B)
+        local S = N("UIStroke", {
+            Thickness = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = EDGE,
+            Transparency = 0.5,
+        }, B)
+        local Idle, Lit = 0.5, 0.15
         if Kind == "accent" then
             B.BackgroundTransparency = 0.03
-            B.TextColor3 = INK
             Reg(B, "BackgroundColor3", 0)
+            Reg(B, "TextColor3", "ink")
+            Reg(S, "Color", 0.45)
+            Idle, Lit = 0.55, 0.05
+            Gloss(B, 7, 0.24)
+        elseif Kind == "danger" then
+            B.BackgroundColor3 = Color3.fromRGB(64, 18, 24)
+            B.TextColor3 = Color3.fromRGB(255, 128, 132)
+            S.Color = Color3.fromRGB(190, 58, 66)
+            Idle, Lit = 0.35, 0.05
+            Gloss(B, 7, 0.1)
         else
-            S = N("UIStroke", {
-                Thickness = 1,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                Color = EDGE,
-                Transparency = Idle,
-            }, B)
-            if Kind == "danger" then
-                B.BackgroundColor3 = Color3.fromRGB(64, 18, 24)
-                B.TextColor3 = Color3.fromRGB(255, 128, 132)
-                S.Color = Color3.fromRGB(190, 58, 66)
-                Idle = 0.35
-                S.Transparency = Idle
-            end
+            Gloss(B, 7, 0.1)
         end
+        S.Transparency = Idle
         local Ov = N("Frame", {
             BackgroundColor3 = Color3.new(1, 1, 1),
             BackgroundTransparency = 1,
@@ -5086,15 +5137,18 @@ do
         local function Paint()
             if Down then
                 Tw(Ov, 0.06, { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.78 })
+                Tw(Pop, 0.07, { Scale = 0.965 })
             elseif Hover then
                 Tw(Ov, 0.15, { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.9 })
+                Tw(Pop, 0.12, { Scale = 1 })
             else
                 Tw(Ov, 0.2, { BackgroundTransparency = 1 })
+                Tw(Pop, 0.12, { Scale = 1 })
             end
-            if S and Kind == "ghost" then
-                Tw(S, 0.15, { Transparency = (Hover or Down) and 0.15 or Idle, Color = (Hover or Down) and Mix(Accent(), 0.1) or EDGE })
-            elseif S then
-                Tw(S, 0.15, { Transparency = (Hover or Down) and 0.05 or Idle })
+            if Kind == "ghost" then
+                Tw(S, 0.15, { Transparency = (Hover or Down) and Lit or Idle, Color = (Hover or Down) and Mix(Accent(), 0.1) or EDGE })
+            else
+                Tw(S, 0.15, { Transparency = (Hover or Down) and Lit or Idle })
             end
         end
         Cx.Cnnct(B.MouseEnter, function()
@@ -5165,15 +5219,11 @@ do
         end)
         Cx.Cnnct(Bx.Focused, function()
             Focus = true
-            S.Color = Mix(Accent(), 0.2)
-            S.Thickness = 1.6
-            S.Transparency = 0
+            Tw(S, 0.15, { Color = Mix(Accent(), 0.2), Thickness = 1.8, Transparency = 0 })
         end)
         Cx.Cnnct(Bx.FocusLost, function()
             Focus = false
-            S.Color = EDGE
-            S.Thickness = 1
-            S.Transparency = 0.45
+            Tw(S, 0.2, { Color = EDGE, Thickness = 1, Transparency = 0.45 })
         end)
         return Bx
     end
@@ -5202,7 +5252,7 @@ do
         }, Parent)
     end
 
-    -- same look as the library's segmented control; Colors maps a key to its own fill
+    -- segmented control with a highlight that slides between the options
     local function MkSeg(Parent, Items, Pick, Colors)
         local Hd = N("Frame", {
             BackgroundColor3 = PANEL,
@@ -5222,19 +5272,49 @@ do
             PaddingTop = UDim.new(0, 3),
             PaddingBottom = UDim.new(0, 3),
         }, Hd)
+        local Count = #Items
+        local Lane = N("Frame", {
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+        }, Hd)
+        local Thumb = N("Frame", {
+            Name = "Thumb",
+            Size = UDim2.new(1 / Count, -3 * (Count - 1) / Count, 1, 0),
+            BackgroundColor3 = Accent(),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+        }, Lane)
+        N("UICorner", { CornerRadius = UDim.new(0, 6) }, Thumb)
+        Gloss(Thumb, 6, 0.3)
+        local Btns = N("Frame", {
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+        }, Hd)
         N("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
             Padding = UDim.new(0, 3),
             SortOrder = Enum.SortOrder.LayoutOrder,
-        }, Hd)
-        local Seg = { Frame = Hd, Btn = {}, Value = nil }
-        local Count = #Items
+        }, Btns)
+        local Seg = { Frame = Hd, Btn = {}, Index = {}, Thumb = Thumb, Value = nil }
         function Seg:Paint()
+            local Idx = self.Index[self.Value]
+            local Fill = (Colors and Colors[self.Value]) or Accent()
+            if Idx then
+                local Pos = UDim2.new((Idx - 1) / Count, 3 * (Idx - 1) / Count, 0, 0)
+                if Thumb.BackgroundTransparency >= 1 then
+                    Thumb.Position = Pos
+                    Thumb.BackgroundColor3 = Fill
+                    Tw(Thumb, 0.18, { BackgroundTransparency = 0.05 })
+                else
+                    Tw(Thumb, 0.2, { Position = Pos, BackgroundColor3 = Fill, BackgroundTransparency = 0.05 })
+                end
+            else
+                Tw(Thumb, 0.15, { BackgroundTransparency = 1 })
+            end
             for Key, B in pairs(self.Btn) do
-                local On = Key == self.Value
-                B.BackgroundColor3 = (Colors and Colors[Key]) or Accent()
-                B.BackgroundTransparency = On and 0.05 or 1
-                B.TextColor3 = On and INK or DIM
+                Tw(B, 0.2, { TextColor3 = (Key == self.Value) and Ink(Fill) or DIM })
             end
         end
         function Seg:Set(Key)
@@ -5245,7 +5325,6 @@ do
             local Key = It[1]
             local B = N("TextButton", {
                 Size = UDim2.new(1 / Count, -3 * (Count - 1) / Count, 1, 0),
-                BackgroundColor3 = Accent(),
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
@@ -5255,22 +5334,22 @@ do
                 TextColor3 = DIM,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 LayoutOrder = I,
-            }, Hd)
-            N("UICorner", { CornerRadius = UDim.new(0, 6) }, B)
+            }, Btns)
             Cx.Cnnct(B.MouseEnter, function()
                 if Seg.Value ~= Key then
-                    Tw(B, 0.12, { BackgroundTransparency = 0.85 })
+                    Tw(B, 0.12, { TextColor3 = TXT })
                 end
             end)
             Cx.Cnnct(B.MouseLeave, function()
                 if Seg.Value ~= Key then
-                    Tw(B, 0.15, { BackgroundTransparency = 1 })
+                    Tw(B, 0.15, { TextColor3 = DIM })
                 end
             end)
             Cx.Cnnct(B.MouseButton1Click, function()
                 Pick(Key)
             end)
             Seg.Btn[Key] = B
+            Seg.Index[Key] = I
         end
         return Seg
     end
@@ -5303,21 +5382,18 @@ do
         local Sw = { Frame = Tr, Knob = Kn, On = false }
         function Sw:Set(On)
             self.On = On
-            Tr.BackgroundColor3 = On and Accent() or PANEL
-            Tr.BackgroundTransparency = On and 0.05 or 0.14
-            S.Color = On and Mix(Accent(), 0.25) or EDGE
-            S.Transparency = On and 0.2 or 0.5
-            Kn.BackgroundColor3 = On and Color3.new(1, 1, 1) or Color3.fromRGB(185, 185, 185)
-            Tw(Kn, 0.15, { Position = UDim2.new(0, On and 23 or 3, 0.5, -9) })
+            Tw(Tr, 0.18, { BackgroundColor3 = On and Accent() or PANEL, BackgroundTransparency = On and 0.05 or 0.14 })
+            Tw(S, 0.18, { Color = On and Mix(Accent(), 0.35) or EDGE, Transparency = On and 0.05 or 0.5, Thickness = On and 1.6 or 1 })
+            Tw(Kn, 0.18, { BackgroundColor3 = On and Color3.new(1, 1, 1) or Color3.fromRGB(185, 185, 185), Position = UDim2.new(0, On and 23 or 3, 0.5, -9) })
         end
         return Sw
     end
 
-    -- small stat tile: big value over a tiny caption
+    -- stat tile: big value, tiny caption and a thin meter along the bottom edge
     local function MkTile(Parent, Caption, Order, Accented)
         local T = N("Frame", {
             BackgroundColor3 = PANEL,
-            BackgroundTransparency = 0.3,
+            BackgroundTransparency = 0.25,
             BorderSizePixel = 0,
             LayoutOrder = Order,
         }, Parent)
@@ -5326,15 +5402,23 @@ do
             Thickness = 1,
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
             Color = EDGE,
-            Transparency = 0.65,
+            Transparency = 0.62,
+        }, T)
+        N("UIGradient", {
+            Rotation = 90,
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(1, 0.4),
+            }),
         }, T)
         local V = MkLabel(T, {
             Text = "-",
             Font = Enum.Font.GothamBold,
-            TextSize = 16,
-            Position = UDim2.new(0, 9, 0, 5),
-            Size = UDim2.new(1, -16, 0, 20),
+            TextSize = 18,
+            Position = UDim2.new(0, 9, 0, 4),
+            Size = UDim2.new(1, -16, 0, 22),
         })
+        local Pop = N("UIScale", { Scale = 1 }, V)
         if Accented then
             Reg(V, "TextColor3", 0.2)
         end
@@ -5344,9 +5428,55 @@ do
             TextSize = 9,
             TextColor3 = DIM,
             Position = UDim2.new(0, 9, 0, 26),
-            Size = UDim2.new(1, -16, 0, 12),
+            Size = UDim2.new(1, -16, 0, 11),
         })
-        return V
+        local Track = N("Frame", {
+            Position = UDim2.new(0, 9, 1, -7),
+            Size = UDim2.new(1, -18, 0, 2),
+            BackgroundColor3 = EDGE,
+            BackgroundTransparency = 0.65,
+            BorderSizePixel = 0,
+        }, T)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, Track)
+        local Fill = N("Frame", {
+            Name = "Meter",
+            Size = UDim2.new(0, 0, 1, 0),
+            BorderSizePixel = 0,
+        }, Track)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, Fill)
+        Reg(Fill, "BackgroundColor3", 0.1)
+        return { Val = V, Pop = Pop, Fill = Fill }
+    end
+
+    local function SetTile(Tile, Text, Frac)
+        if Tile.Val.Text ~= Text then
+            Tile.Val.Text = Text
+            Tile.Pop.Scale = 1.22
+            Tw(Tile.Pop, 0.28, { Scale = 1 })
+        end
+        Tw(Tile.Fill, 0.3, { Size = UDim2.new(Clamp(Frac, 0, 1), 0, 1, 0) })
+    end
+
+    -- small capsule label
+    local function MkChip(Parent, Text, Width)
+        local C = N("Frame", {
+            AnchorPoint = Vector2.new(1, 0),
+            Size = UDim2.new(0, Width, 0, 14),
+            BackgroundTransparency = 0.8,
+            BorderSizePixel = 0,
+            Visible = false,
+        }, Parent)
+        Reg(C, "BackgroundColor3", 0)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, C)
+        local L = MkLabel(C, {
+            Text = Text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 8,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            Size = UDim2.new(1, 0, 1, 0),
+        })
+        Reg(L, "TextColor3", 0.45)
+        return C
     end
 
     -- thin accent divider with faded ends, like the library's own
@@ -5579,6 +5709,8 @@ do
         Rt.CfgDirty = true
     end
 
+    local NSK = NumberSequenceKeypoint.new
+
     local function NeedRow(Box, Height)
         local Row = Box:AddCustom(Height)
         if typeof(Row) ~= "Instance" then
@@ -5587,7 +5719,18 @@ do
         return Row
     end
 
-    -- overview: loaded config on top, three stat tiles under it
+    -- apply a goal with a tween, or instantly (first paint, no animation wanted)
+    local function Put(Obj, Time, Goal, Animate)
+        if Animate then
+            Tw(Obj, Time, Goal)
+        else
+            for K, V in pairs(Goal) do
+                Obj[K] = V
+            end
+        end
+    end
+
+    -- overview: loaded config on top (accent wash, moving sheen, live dot), three stat tiles under it
     local function BuildHero(Box)
         local Row = NeedRow(Box, 98)
         local Wash = N("Frame", {
@@ -5598,12 +5741,28 @@ do
         Reg(Wash, "BackgroundColor3", 0)
         N("UICorner", { CornerRadius = UDim.new(0, 8) }, Wash)
         N("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.8),
-                NumberSequenceKeypoint.new(0.7, 1),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
+            Transparency = NumberSequence.new({ NSK(0, 0.5), NSK(0.6, 0.85), NSK(1, 0.97) }),
         }, Wash)
+        local WStroke = N("UIStroke", {
+            Thickness = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Transparency = 0.68,
+        }, Wash)
+        Reg(WStroke, "Color", 0)
+        local Sheen = N("Frame", {
+            Name = "Sheen",
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 0,
+            BorderSizePixel = 0,
+            Active = false,
+        }, Wash)
+        Reg(Sheen, "BackgroundColor3", 0.6)
+        N("UICorner", { CornerRadius = UDim.new(0, 8) }, Sheen)
+        local SG = N("UIGradient", {
+            Offset = Vector2.new(-1, 0),
+            Transparency = NumberSequence.new({ NSK(0, 1), NSK(0.4, 1), NSK(0.5, 0.82), NSK(0.6, 1), NSK(1, 1) }),
+        }, Sheen)
+        Loop(SG, 4.5, { Offset = Vector2.new(1, 0) }, 0.6)
         local Bar = N("Frame", {
             Position = UDim2.new(0, 0, 0, 3),
             Size = UDim2.new(0, 3, 0, 38),
@@ -5611,36 +5770,65 @@ do
         }, Row)
         Reg(Bar, "BackgroundColor3", 0)
         N("UICorner", { CornerRadius = UDim.new(1, 0) }, Bar)
+        -- live indicator: a dot with a ring that keeps pulsing outward
+        U.HeroRing = N("Frame", {
+            Name = "LiveRing",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(16, 7),
+            Size = UDim2.fromOffset(7, 7),
+            BackgroundTransparency = 0.45,
+            BorderSizePixel = 0,
+            Visible = false,
+        }, Row)
+        Reg(U.HeroRing, "BackgroundColor3", 0.1)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, U.HeroRing)
+        Loop(U.HeroRing, 1.6, { Size = UDim2.fromOffset(17, 17), BackgroundTransparency = 1 }, 0.3)
+        U.HeroDot = N("Frame", {
+            Name = "LiveDot",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(16, 7),
+            Size = UDim2.fromOffset(7, 7),
+            BorderSizePixel = 0,
+            Visible = false,
+        }, Row)
+        Reg(U.HeroDot, "BackgroundColor3", 0.15)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, U.HeroDot)
         MkLabel(Row, {
             Text = "LOADED CONFIG",
             Font = Enum.Font.GothamBold,
             TextSize = 9,
             TextColor3 = DIM,
-            Position = UDim2.new(0, 12, 0, 1),
-            Size = UDim2.new(1, -12, 0, 12),
+            Position = UDim2.new(0, 26, 0, 1),
+            Size = UDim2.new(1, -26, 0, 12),
         })
         U.HeroName = MkLabel(Row, {
             Text = "Nothing loaded",
             Font = Enum.Font.GothamBold,
-            TextSize = 18,
+            TextSize = 19,
             TextColor3 = DIM,
             Position = UDim2.new(0, 12, 0, 14),
             Size = UDim2.new(1, -86, 0, 28),
         })
         U.HeroPill = N("Frame", {
             AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, 0, 0, 19),
+            Position = UDim2.new(1, -6, 0, 19),
             Size = UDim2.new(0, 64, 0, 18),
             BackgroundColor3 = TAGC.legit,
-            BackgroundTransparency = 0.82,
+            BackgroundTransparency = 0.8,
             BorderSizePixel = 0,
             Visible = false,
         }, Row)
         N("UICorner", { CornerRadius = UDim.new(1, 0) }, U.HeroPill)
+        U.HeroPillStroke = N("UIStroke", {
+            Thickness = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = TAGC.legit,
+            Transparency = 0.55,
+        }, U.HeroPill)
         U.HeroPillText = MkLabel(U.HeroPill, {
             Text = "LEGIT",
             Font = Enum.Font.GothamBold,
-            TextSize = 9,
+            TextSize = 10,
             TextColor3 = TAGC.legit,
             TextXAlignment = Enum.TextXAlignment.Center,
             Size = UDim2.new(1, 0, 1, 0),
@@ -5655,7 +5843,7 @@ do
         U.TileSaved = MkTile(Tiles, "SAVED", 1, true)
         U.TileOn = MkTile(Tiles, "ACTIVE", 2, true)
         U.TileAuto = MkTile(Tiles, "AUTOLOAD", 3, false)
-        U.TileAuto.TextSize = 13
+        U.TileAuto.Val.TextSize = 14
     end
 
     local function UpdateHint()
@@ -5676,18 +5864,18 @@ do
     end
 
     local function BuildCreate(Box)
-        local Row = NeedRow(Box, 52)
+        local Row = NeedRow(Box, 54)
         U.Name = MkInput(Row, "config name")
-        U.Name.Size = UDim2.new(1, -80, 0, 30)
+        U.Name.Size = UDim2.new(1, -80, 0, 32)
         local B = MkBtn(Row, "Create", "accent", DoCreate)
         B.Position = UDim2.new(1, -72, 0, 0)
-        B.Size = UDim2.new(0, 72, 0, 30)
+        B.Size = UDim2.new(0, 72, 0, 32)
         U.NameHint = MkLabel(Row, {
             Text = "Saves your current settings",
-            TextSize = 10,
+            TextSize = 11,
             TextColor3 = DIM,
-            Position = UDim2.new(0, 2, 0, 36),
-            Size = UDim2.new(1, -2, 0, 13),
+            Position = UDim2.new(0, 2, 0, 38),
+            Size = UDim2.new(1, -2, 0, 14),
         })
         Cx.Cnnct(U.Name:GetPropertyChangedSignal("Text"), UpdateHint)
     end
@@ -5701,53 +5889,53 @@ do
 
     -- share: one segmented switch instead of three stacked controls
     local function BuildShare(Box)
-        local Row = NeedRow(Box, 88)
+        local Row = NeedRow(Box, 90)
         Rt.CfgShare = Rt.CfgShare or "Export"
         U.ShareSeg = MkSeg(Row, { { "Export", "Export" }, { "Import", "Import" } }, function(Key)
             Rt.CfgShare = Key
             ShowShare()
         end)
-        U.ShareSeg.Frame.Size = UDim2.new(1, 0, 0, 28)
+        U.ShareSeg.Frame.Size = UDim2.new(1, 0, 0, 30)
         U.Exp = N("Frame", {
-            Position = UDim2.new(0, 0, 0, 36),
-            Size = UDim2.new(1, 0, 0, 50),
+            Position = UDim2.new(0, 0, 0, 38),
+            Size = UDim2.new(1, 0, 0, 52),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, Row)
         U.ExpInfo = MkLabel(U.Exp, {
             Text = "Pick a config in the list",
-            TextSize = 10,
+            TextSize = 11,
             TextColor3 = DIM,
             Position = UDim2.new(0, 2, 0, 0),
-            Size = UDim2.new(1, -2, 0, 13),
+            Size = UDim2.new(1, -2, 0, 14),
         })
         local A = MkBtn(U.Exp, "Copy Code", "ghost", DoCopyCode)
-        A.Position = UDim2.new(0, 0, 0, 18)
-        A.Size = UDim2.new(1, 0, 0, 30)
+        A.Position = UDim2.new(0, 0, 0, 19)
+        A.Size = UDim2.new(1, 0, 0, 32)
         U.Imp = N("Frame", {
-            Position = UDim2.new(0, 0, 0, 36),
-            Size = UDim2.new(1, 0, 0, 50),
+            Position = UDim2.new(0, 0, 0, 38),
+            Size = UDim2.new(1, 0, 0, 52),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, Row)
         U.Code = MkInput(U.Imp, "paste a config code")
-        U.Code.Size = UDim2.new(1, -80, 0, 30)
+        U.Code.Size = UDim2.new(1, -80, 0, 32)
         local B = MkBtn(U.Imp, "Import", "ghost", DoImport)
         B.Position = UDim2.new(1, -72, 0, 0)
-        B.Size = UDim2.new(0, 72, 0, 30)
+        B.Size = UDim2.new(0, 72, 0, 32)
         MkLabel(U.Imp, {
             Text = "Named from the box above",
-            TextSize = 10,
+            TextSize = 11,
             TextColor3 = DIM,
-            Position = UDim2.new(0, 2, 0, 36),
-            Size = UDim2.new(1, -2, 0, 13),
+            Position = UDim2.new(0, 2, 0, 38),
+            Size = UDim2.new(1, -2, 0, 14),
         })
         ShowShare()
     end
 
     local function BuildTools(Box)
-        local Row = NeedRow(Box, 72)
-        MkGrid(Row, 2, 8, 32, 8)
+        local Row = NeedRow(Box, 76)
+        MkGrid(Row, 2, 8, 34, 8)
         local Defs = {
             { "Reload Last", "accent", Fn.CfgReload },
             { "Resave Last", "ghost", Fn.CfgSaveLast },
@@ -5763,19 +5951,25 @@ do
     local function BuildList(Box)
         local Row = NeedRow(Box, 214)
         U.Search = MkInput(Row, "search configs")
-        U.Search.Size = UDim2.new(1, 0, 0, 28)
+        U.Search.Size = UDim2.new(1, 0, 0, 30)
         Cx.Cnnct(U.Search:GetPropertyChangedSignal("Text"), function()
             Rt.CfgFilter = tostring(U.Search.Text or "")
             Rt.CfgDirty = true
         end)
         local Well = N("Frame", {
-            Position = UDim2.new(0, 0, 0, 34),
-            Size = UDim2.new(1, 0, 1, -34),
+            Position = UDim2.new(0, 0, 0, 36),
+            Size = UDim2.new(1, 0, 1, -36),
             BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 0.55,
+            BackgroundTransparency = 0.5,
             BorderSizePixel = 0,
         }, Row)
         N("UICorner", { CornerRadius = UDim.new(0, 8) }, Well)
+        N("UIStroke", {
+            Thickness = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Color = EDGE,
+            Transparency = 0.72,
+        }, Well)
         U.Scroll = N("ScrollingFrame", {
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
@@ -5802,11 +5996,20 @@ do
         })
     end
 
-    -- Overwrite and Delete ask twice; the button says so while armed
+    -- Overwrite and Delete ask twice; the button says so (and changes colour) while armed
     U.Arm = {}
     local function RefreshArm()
         for Key, A in pairs(U.Arm) do
-            A.Btn.Text = (Rt.CfgArm == Key and os.clock() - Rt.CfgArmAt < 3) and "Sure?" or A.Idle
+            local On = Rt.CfgArm == Key and os.clock() - Rt.CfgArmAt < 3
+            A.Btn.Text = On and "Sure?" or A.Idle
+            if A.On ~= On then
+                A.On = On
+                if A.Kind == "danger" then
+                    Tw(A.Btn, 0.15, { BackgroundColor3 = On and Color3.fromRGB(170, 36, 46) or A.Bg, TextColor3 = On and Color3.new(1, 1, 1) or A.Col })
+                else
+                    Tw(A.Btn, 0.15, { TextColor3 = On and WARN or A.Col })
+                end
+            end
         end
     end
 
@@ -5817,52 +6020,56 @@ do
             RefreshArm()
             task.delay(3.1, RefreshArm)
         end)
-        U.Arm[Key] = { Btn = B, Idle = Text }
+        U.Arm[Key] = { Btn = B, Idle = Text, Kind = Kind, Col = B.TextColor3, Bg = B.BackgroundColor3, On = false }
         return B
     end
 
     local function BuildSelected(Box)
-        local Row = NeedRow(Box, 218)
+        local Row = NeedRow(Box, 222)
         U.SelName = MkLabel(Row, {
             Text = "No config selected",
             Font = Enum.Font.GothamBold,
-            TextSize = 16,
+            TextSize = 17,
             TextColor3 = DIM,
-            Size = UDim2.new(1, 0, 0, 22),
+            Size = UDim2.new(1, 0, 0, 24),
         })
         MkLabel(Row, {
             Text = "RISK LEVEL",
             Font = Enum.Font.GothamBold,
             TextSize = 9,
             TextColor3 = DIM,
-            Position = UDim2.new(0, 2, 0, 28),
-            Size = UDim2.new(1, -2, 0, 11),
+            Position = UDim2.new(0, 2, 0, 30),
+            Size = UDim2.new(0, 80, 0, 11),
         })
+        U.ChipAuto = MkChip(Row, "AUTOLOAD", 58)
+        U.ChipAuto.Position = UDim2.new(1, 0, 0, 28)
+        U.ChipLast = MkChip(Row, "LOADED", 50)
+        U.ChipLast.Position = UDim2.new(1, -62, 0, 28)
         U.RiskSeg = MkSeg(Row, {
             { "legit", "LEGIT" },
             { "risky", "RISKY" },
             { "blatant", "BLATANT" },
         }, DoTag, TAGC)
-        U.RiskSeg.Frame.Position = UDim2.new(0, 0, 0, 42)
-        U.RiskSeg.Frame.Size = UDim2.new(1, 0, 0, 28)
+        U.RiskSeg.Frame.Position = UDim2.new(0, 0, 0, 46)
+        U.RiskSeg.Frame.Size = UDim2.new(1, 0, 0, 30)
         local SwRow = N("Frame", {
-            Position = UDim2.new(0, 0, 0, 78),
+            Position = UDim2.new(0, 0, 0, 84),
             Size = UDim2.new(1, 0, 0, 24),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, Row)
         MkLabel(SwRow, {
             Text = "Autoload on startup",
-            TextSize = 12,
+            TextSize = 13,
             Size = UDim2.new(1, -52, 1, 0),
         })
         U.Switch = MkSwitch(SwRow, DoAutoload)
         U.Switch.Frame.AnchorPoint = Vector2.new(1, 0)
         U.Switch.Frame.Position = UDim2.new(1, 0, 0, 0)
-        MkRule(Row, 110)
+        MkRule(Row, 116)
         local LoadRow = N("Frame", {
-            Position = UDim2.new(0, 0, 0, 118),
-            Size = UDim2.new(1, 0, 0, 32),
+            Position = UDim2.new(0, 0, 0, 124),
+            Size = UDim2.new(1, 0, 0, 34),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, Row)
@@ -5870,12 +6077,12 @@ do
             DoLoad(nil, "Loaded ")
         end)
         L.Size = UDim2.new(1, -72, 1, 0)
-        L.TextSize = 13
+        L.TextSize = 14
         local D = MkArm(LoadRow, "Delete", "danger", "del", DoDelete)
         D.Position = UDim2.new(1, -64, 0, 0)
         D.Size = UDim2.new(0, 64, 1, 0)
         local Grid = N("Frame", {
-            Position = UDim2.new(0, 0, 0, 158),
+            Position = UDim2.new(0, 0, 0, 166),
             Size = UDim2.new(1, 0, 0, 62),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
@@ -5899,41 +6106,118 @@ do
         Dup.LayoutOrder = 4
     end
 
-    local function ClearItems()
-        for dih, C in ipairs(U.Scroll:GetChildren()) do
-            if C.Name == "WareCfgItem" then
-                C:Destroy()
-            end
-        end
+    -- library rows are created once and reused, so selection, hover and recolouring can animate
+    U.Rows = {}
+
+    local function PaintItem(R, Animate)
+        local Acc = Accent()
+        local Sel, Hov = R.Sel, R.Hover
+        Put(R.It, 0.15, { BackgroundTransparency = Sel and 0.5 or (Hov and 0.1 or 0.3) }, Animate)
+        Put(R.Stroke, 0.18, {
+            Color = Sel and Mix(Acc, 0.2) or (Hov and Mix(Acc, 0.1) or EDGE),
+            Transparency = Sel and 0.1 or (Hov and 0.45 or 0.75),
+        }, Animate)
+        Put(R.Wash, 0.22, { BackgroundTransparency = Sel and 0 or 1, BackgroundColor3 = Acc }, Animate)
+        Put(R.Bar, 0.22, {
+            Size = Sel and UDim2.new(0, 3, 1, -14) or UDim2.new(0, 3, 0, 0),
+            BackgroundColor3 = Mix(Acc, 0.1),
+        }, Animate)
+        Put(R.NameL, 0.15, { TextColor3 = Sel and Color3.new(1, 1, 1) or TXT }, Animate)
     end
 
-    local function MkItem(Name, Tag, IsAuto, IsLast, Selected, Order)
+    local function MkItem(Name)
+        local R = { Name = Name, Hover = false, Sel = false }
         local It = N("TextButton", {
             Name = "WareCfgItem",
             Text = "",
             AutoButtonColor = false,
             BorderSizePixel = 0,
-            LayoutOrder = Order,
             Size = UDim2.new(1, 0, 0, 38),
-            BackgroundColor3 = Selected and Accent() or Color3.fromRGB(44, 44, 44),
-            BackgroundTransparency = Selected and 0.72 or 0.3,
+            BackgroundColor3 = Color3.fromRGB(44, 44, 44),
+            BackgroundTransparency = 0.3,
         }, U.Scroll)
+        R.It = It
         N("UICorner", { CornerRadius = UDim.new(0, 7) }, It)
-        N("UIStroke", {
+        R.Stroke = N("UIStroke", {
             Thickness = 1,
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Color = Selected and Mix(Accent(), 0.2) or EDGE,
-            Transparency = Selected and 0.2 or 0.75,
+            Color = EDGE,
+            Transparency = 0.75,
         }, It)
-        if Selected then
-            local Bar = N("Frame", {
-                Position = UDim2.new(0, 0, 0, 7),
-                Size = UDim2.new(0, 3, 1, -14),
-                BackgroundColor3 = Mix(Accent(), 0.1),
-                BorderSizePixel = 0,
-            }, It)
-            N("UICorner", { CornerRadius = UDim.new(1, 0) }, Bar)
-        end
+        R.Wash = N("Frame", {
+            Name = "Wash",
+            Size = UDim2.new(1, 0, 1, 0),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Active = false,
+        }, It)
+        N("UICorner", { CornerRadius = UDim.new(0, 7) }, R.Wash)
+        N("UIGradient", {
+            Transparency = NumberSequence.new({ NSK(0, 0.45), NSK(0.65, 0.84), NSK(1, 0.95) }),
+        }, R.Wash)
+        R.Bar = N("Frame", {
+            Name = "Bar",
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.new(0, 3, 0, 0),
+            BorderSizePixel = 0,
+        }, It)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, R.Bar)
+        R.NameL = MkLabel(It, {
+            Text = Name,
+            Font = Enum.Font.GothamBold,
+            TextSize = 14,
+            TextColor3 = TXT,
+            Position = UDim2.new(0, 14, 0, 0),
+            Size = UDim2.new(1, -88, 1, 0),
+        })
+        R.SubL = MkLabel(It, {
+            Text = "",
+            Font = Enum.Font.GothamBold,
+            TextSize = 9,
+            Position = UDim2.new(0, 14, 0, 22),
+            Size = UDim2.new(1, -88, 0, 11),
+            Visible = false,
+        })
+        R.Pill = N("Frame", {
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -8, 0.5, 0),
+            Size = UDim2.new(0, 62, 0, 18),
+            BackgroundTransparency = 0.8,
+            BorderSizePixel = 0,
+        }, It)
+        N("UICorner", { CornerRadius = UDim.new(1, 0) }, R.Pill)
+        R.PillStroke = N("UIStroke", {
+            Thickness = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+            Transparency = 0.6,
+        }, R.Pill)
+        R.PillText = MkLabel(R.Pill, {
+            Text = "?",
+            Font = Enum.Font.GothamBold,
+            TextSize = 10,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            Size = UDim2.new(1, 0, 1, 0),
+        })
+        Cx.Cnnct(It.MouseEnter, function()
+            R.Hover = true
+            PaintItem(R, true)
+        end)
+        Cx.Cnnct(It.MouseLeave, function()
+            R.Hover = false
+            PaintItem(R, true)
+        end)
+        Cx.Cnnct(It.MouseButton1Click, function()
+            Rt.CfgSel = Name
+            Rt.CfgSelTouched = true
+            Rt.CfgDirty = true
+        end)
+        return R
+    end
+
+    local function UpdateItem(R, Tag, IsAuto, IsLast, Selected, Order, Animate)
+        R.It.LayoutOrder = Order
+        R.It.Visible = true
         local Sub = {}
         if IsAuto then
             Sub[#Sub + 1] = "AUTOLOAD"
@@ -5942,56 +6226,18 @@ do
             Sub[#Sub + 1] = "LOADED"
         end
         local HasSub = #Sub > 0
-        MkLabel(It, {
-            Text = Name,
-            Font = Enum.Font.GothamBold,
-            TextSize = 13,
-            TextColor3 = Selected and Color3.new(1, 1, 1) or TXT,
-            Position = UDim2.new(0, 13, 0, HasSub and 5 or 0),
-            Size = UDim2.new(1, -86, HasSub and 0 or 1, HasSub and 16 or 0),
-        })
-        if HasSub then
-            MkLabel(It, {
-                Text = table.concat(Sub, "  \u{2022}  "),
-                Font = Enum.Font.GothamBold,
-                TextSize = 9,
-                TextColor3 = Mix(Accent(), 0.3),
-                Position = UDim2.new(0, 13, 0, 22),
-                Size = UDim2.new(1, -86, 0, 11),
-            })
-        end
+        R.NameL.Position = UDim2.new(0, 14, 0, HasSub and 4 or 0)
+        R.NameL.Size = UDim2.new(1, -88, HasSub and 0 or 1, HasSub and 17 or 0)
+        R.SubL.Visible = HasSub
+        R.SubL.Text = table.concat(Sub, "  \u{2022}  ")
+        R.SubL.TextColor3 = Mix(Accent(), 0.3)
         local Col = TAGC[Tag] or DIM
-        local Pill = N("Frame", {
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, -8, 0.5, 0),
-            Size = UDim2.new(0, 62, 0, 18),
-            BackgroundColor3 = Col,
-            BackgroundTransparency = 0.82,
-            BorderSizePixel = 0,
-        }, It)
-        N("UICorner", { CornerRadius = UDim.new(1, 0) }, Pill)
-        MkLabel(Pill, {
-            Text = string.upper(Tag or "?"),
-            Font = Enum.Font.GothamBold,
-            TextSize = 9,
-            TextColor3 = Col,
-            TextXAlignment = Enum.TextXAlignment.Center,
-            Size = UDim2.new(1, 0, 1, 0),
-        })
-        if not Selected then
-            Cx.Cnnct(It.MouseEnter, function()
-                Tw(It, 0.12, { BackgroundTransparency = 0.12 })
-            end)
-            Cx.Cnnct(It.MouseLeave, function()
-                Tw(It, 0.18, { BackgroundTransparency = 0.3 })
-            end)
-        end
-        Cx.Cnnct(It.MouseButton1Click, function()
-            Rt.CfgSel = Name
-            Rt.CfgSelTouched = true
-            Rt.CfgDirty = true
-        end)
-        return It
+        R.Pill.BackgroundColor3 = Col
+        R.PillStroke.Color = Col
+        R.PillText.Text = string.upper(Tag or "?")
+        R.PillText.TextColor3 = Col
+        R.Sel = Selected
+        PaintItem(R, Animate)
     end
 
     function Fn.CfgMgrRefresh()
@@ -6026,22 +6272,25 @@ do
         local LastTag = Rt.CfgLast and TagMap[Rt.CfgLast] or nil
         U.HeroName.Text = Rt.CfgLast or "Nothing loaded"
         U.HeroName.TextColor3 = Rt.CfgLast and TXT or DIM
+        U.HeroDot.Visible = Rt.CfgLast ~= nil
+        U.HeroRing.Visible = Rt.CfgLast ~= nil
         U.HeroPill.Visible = LastTag ~= nil
         if LastTag then
             U.HeroPill.BackgroundColor3 = TAGC[LastTag] or DIM
+            U.HeroPillStroke.Color = TAGC[LastTag] or DIM
             U.HeroPillText.Text = string.upper(LastTag)
             U.HeroPillText.TextColor3 = TAGC[LastTag] or DIM
         end
-        U.TileSaved.Text = tostring(#Names)
-        U.TileOn.Text = On .. "/" .. #Cs.FeatList
-        U.TileAuto.Text = Auto or "off"
-        U.TileAuto.TextColor3 = Auto and TXT or DIM
+        SetTile(U.TileSaved, tostring(#Names), #Names / 10)
+        SetTile(U.TileOn, On .. "/" .. #Cs.FeatList, #Cs.FeatList > 0 and On / #Cs.FeatList or 0)
+        SetTile(U.TileAuto, Auto or "off", Auto and 1 or 0)
+        U.TileAuto.Val.TextColor3 = Auto and TXT or DIM
 
-        -- list (rows are rebuilt, so the scroll position is kept, and a newly chosen row is scrolled into view)
+        -- list: rows persist between refreshes (so selection and hover animate); rows that no longer apply are destroyed
         local Keep = U.Scroll.CanvasPosition
-        ClearItems()
         local Shown = 0
         local SelIdx = nil
+        local Seen = {}
         local Q = string.lower(Rt.CfgFilter)
         for dih, Nm in ipairs(Names) do
             if Q == "" or string.find(string.lower(Nm), Q, 1, true) then
@@ -6049,7 +6298,22 @@ do
                 if Rt.CfgSel == Nm then
                     SelIdx = Shown
                 end
-                MkItem(Nm, TagMap[Nm] or "legit", Auto == Nm, Rt.CfgLast == Nm, Rt.CfgSel == Nm, Shown)
+                local R = U.Rows[Nm]
+                local Fresh = R == nil
+                if Fresh then
+                    R = MkItem(Nm)
+                    U.Rows[Nm] = R
+                end
+                Seen[Nm] = true
+                UpdateItem(R, TagMap[Nm] or "legit", Auto == Nm, Rt.CfgLast == Nm, Rt.CfgSel == Nm, Shown, not Fresh)
+            end
+        end
+        for Nm, R in pairs(U.Rows) do
+            if not Seen[Nm] then
+                U.Rows[Nm] = nil
+                pcall(function()
+                    R.It:Destroy()
+                end)
             end
         end
         U.Empty.Visible = Shown == 0
@@ -6077,6 +6341,9 @@ do
         U.SelName.TextColor3 = Rt.CfgSel and TXT or DIM
         U.RiskSeg:Set(Rt.CfgSel and TagMap[Rt.CfgSel] or nil)
         U.Switch:Set(Rt.CfgSel ~= nil and Auto == Rt.CfgSel)
+        U.ChipAuto.Visible = Rt.CfgSel ~= nil and Auto == Rt.CfgSel
+        U.ChipLast.Visible = Rt.CfgSel ~= nil and Rt.CfgLast == Rt.CfgSel
+        U.ChipLast.Position = UDim2.new(1, U.ChipAuto.Visible and -62 or 0, 0, 28)
         U.ExpInfo.Text = Rt.CfgSel and ("Selected  " .. Rt.CfgSel) or "Pick a config in the list"
         U.ShareSeg:Paint()
         UpdateHint()
