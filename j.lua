@@ -297,11 +297,11 @@ end
 
 local function Stroke(Obj, Thickness, Transparency)
     local Line = New("UIStroke", {
-        Thickness = Thickness,
+        Color = Library.Scheme.OutlineColor,
+        Thickness = math.min(Thickness, 1),
         Transparency = Transparency,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, Obj)
-    Register(Line, "Color")
     table.insert(Library.OutlineStrokes, Line)
     return Line
 end
@@ -316,13 +316,12 @@ local function Edge(Obj, Thickness, Transparency)
 end
 
 local function AccentStroke(Obj, Thickness, Transparency)
-    local Line = New("UIStroke", {
-        Thickness = Thickness,
+    return New("UIStroke", {
+        Color = Color3.fromRGB(62, 62, 62),
+        Thickness = math.min(Thickness, 1),
         Transparency = Transparency,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, Obj)
-    Register(Line, "Color")
-    return Line
 end
 
 local function Contrast(Color)
@@ -332,14 +331,14 @@ end
 
 local Look = {
     Text = Color3.fromRGB(240, 240, 240),
-    Soft = Color3.fromRGB(158, 158, 158),
-    Title = Color3.fromRGB(158, 158, 158),
+    Soft = Color3.fromRGB(172, 172, 172),
+    Title = Color3.fromRGB(172, 172, 172),
     Dim = Color3.fromRGB(128, 128, 128),
     Faint = Color3.fromRGB(100, 100, 100),
     Box = Color3.fromRGB(20, 20, 20),
     Edge = Color3.fromRGB(52, 52, 52),
     Line = Color3.fromRGB(42, 42, 42),
-    LineHover = Color3.fromRGB(72, 72, 72),
+    LineHover = Color3.fromRGB(84, 84, 84),
     Inset = Color3.fromRGB(26, 26, 26),
     InsetHover = Color3.fromRGB(34, 34, 34),
     Off = Color3.fromRGB(54, 54, 54),
@@ -358,57 +357,16 @@ local function Rim(Obj, Thickness, Transparency)
     }, Obj)
 end
 
-local function Shade(Obj, Top, Bottom)
-    return New("UIGradient", {
-        Rotation = 90,
-        Color = ColorSequence.new(Color3.new(Top, Top, Top), Color3.new(Bottom, Bottom, Bottom)),
-    }, Obj)
-end
-
-local function Bevel(Obj, Thickness, Top, Bottom)
-    local Stroke = New("UIStroke", {
-        Color = Look.Edge,
-        Thickness = Thickness or 1,
+local function Bevel(Obj)
+    return New("UIStroke", {
+        Color = Look.Line,
+        Thickness = 1,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, Obj)
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, Top),
-            NumberSequenceKeypoint.new(1, Bottom),
-        }),
-    }, Stroke)
-    return Stroke
-end
-
-local function Sheen(Obj, Radius, Strength)
-    local Layer = New("Frame", {
-        Name = "Sheen",
-        Size = UDim2.fromScale(1, 1),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        Active = false,
-    }, Obj)
-    New("UICorner", { CornerRadius = UDim.new(0, Radius) }, Layer)
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1 - Strength),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, Layer)
-    return Layer
 end
 
 local function FadeEnds(Obj)
-    return New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.1, 0),
-            NumberSequenceKeypoint.new(0.9, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, Obj)
+    return Obj
 end
 
 local function GiveSignal(Signal, Fn)
@@ -458,7 +416,7 @@ local function ButtonFx(Btn, Line)
         Over = true
         Library:Play("hover")
         Tween(Btn, 0.12, { BackgroundColor3 = Look.BtnHover })
-        Tween(Line, 0.12, { Color = Library.Scheme.AccentColor })
+        Tween(Line, 0.12, { Color = Look.LineHover })
     end)
     Btn.MouseLeave:Connect(function()
         Over = false
@@ -592,7 +550,7 @@ local function SwatchGrid(Parent, Order, OnPick, Colors, Hooks)
             BackgroundColor3 = Col,
             LayoutOrder = Index,
         }, Grid)
-        Corner(Btn, 6)
+        Corner(Btn, 5)
         local Line = New("UIStroke", {
             Color = Color3.new(1, 1, 1),
             Thickness = 1,
@@ -965,7 +923,7 @@ do
         local Glyph = (Kind == "ok") and "\u{2713}" or (((Kind == "warn") or (Kind == "error")) and "!" or "i")
         local DirX = (Library.NotifySide == "Left") and -80 or 80
         local Bounds = TextService:GetTextSize(Text, 13, Enum.Font.GothamMedium, Vector2.new(250, 1000))
-        local W = math.floor(Bounds.X) + 66
+        local W = math.floor(Bounds.X) + 34
         local H = math.max(46, math.floor(Bounds.Y) + 26)
         local Wrap = New("Frame", { Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1 }, NotifyHolder)
         local Card = New("Frame", {
@@ -976,9 +934,9 @@ do
             BorderSizePixel = 0,
             ClipsDescendants = true,
         }, Wrap)
-        Corner(Card, 12)
+        Corner(Card, 6)
         local CardLine = New("UIStroke", {
-            Color = Tone,
+            Color = Color3.fromRGB(62, 62, 62),
             Thickness = 1,
             Transparency = 1,
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -990,13 +948,7 @@ do
             BorderSizePixel = 0,
         }, Card)
         Corner(Wash, 12)
-        New("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.74),
-                NumberSequenceKeypoint.new(0.6, 0.95),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-        }, Wash)
+        Wash.Visible = false
         local Tick = New("Frame", {
             Position = UDim2.fromOffset(0, 12),
             Size = UDim2.new(0, 3, 1, -24),
@@ -1004,7 +956,7 @@ do
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, Card)
-        New("UICorner", { CornerRadius = UDim.new(1, 0) }, Tick)
+        Tick.Visible = false
         local IconFrame = New("Frame", {
             Size = UDim2.fromOffset(22, 22),
             Position = UDim2.new(0, 14, 0.5, -11),
@@ -1012,7 +964,7 @@ do
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
         }, Card)
-        New("UICorner", { CornerRadius = UDim.new(1, 0) }, IconFrame)
+        IconFrame.Visible = false
         local IconText = New("TextLabel", {
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
@@ -1023,8 +975,8 @@ do
             TextTransparency = 1,
         }, IconFrame)
         local Msg = New("TextLabel", {
-            Position = UDim2.fromOffset(46, 0),
-            Size = UDim2.new(1, -58, 1, -3),
+            Position = UDim2.fromOffset(14, 0),
+            Size = UDim2.new(1, -26, 1, -2),
             BackgroundTransparency = 1,
             Text = Text,
             TextColor3 = Look.Text,
@@ -1519,6 +1471,11 @@ do
             Callback = KeyConfig.Callback,
                 State = false,
             }
+        if Parent.Type == "Label" then
+            Parent.Row.Size = UDim2.new(1, 0, 0, 34)
+            Parent.Label.TextSize = 13
+            Parent.Label.TextColor3 = Look.Soft
+        end
         local X = Reserve(44)
         local RowH = (Parent.Row.Size and Parent.Row.Size.Y.Offset) or 36
         local ChipH = math.clamp(RowH - 2, 18, 22)
@@ -1535,7 +1492,7 @@ do
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = "-",
         }, Parent.Row)
-        Corner(Btn, 6)
+        Corner(Btn, 5)
         Bevel(Btn, 1, 0.7, 0.42)
         ChipHover(Btn)
 
@@ -1602,7 +1559,6 @@ do
             BackgroundColor3 = Picker.Value,
         }, Parent.Row)
         Corner(Swatch, 6)
-        Shade(Swatch, 1, 0.8)
         local SwatchStroke = New("UIStroke", {
                 Color = Color3.fromRGB(230, 230, 230),
                 Thickness = 1,
@@ -1735,7 +1691,7 @@ do
         Tween(self.Chevron, Instant and 0 or 0.3, {
             Rotation = State and -90 or 0,
         }, Enum.EasingStyle.Back)
-        local ArmColor = State and Library.Scheme.AccentColor or Library.Scheme.InactiveColor
+        local ArmColor = Library.Scheme.InactiveColor
         for _, Arm in ipairs(self.ChevronArms) do
             Tween(Arm, 0.25, { BackgroundColor3 = ArmColor })
         end
@@ -1832,7 +1788,7 @@ do
             local Goals = {
                 { Track, 0.2, { BackgroundColor3 = On and Ac or Look.Off } },
                 { Knob, 0.18, { BackgroundColor3 = KnobCol } },
-                { Label, 0.18, { TextColor3 = On and Look.Text or Look.Soft } },
+                { Label, 0.18, { TextColor3 = Look.Soft } },
             }
             local KnobX = On and (TW - KD - KM) or KM
             local KnobPos = UDim2.new(0, KnobX, 0.5, -KD / 2)
@@ -1846,14 +1802,8 @@ do
                 for _, G in ipairs(Goals) do
                     Tween(G[1], G[2], G[3])
                 end
-                Tween(Knob, 0.3, { Position = KnobPos }, Enum.EasingStyle.Back)
-                Tween(KnobShadow, 0.3, { Position = ShadowPos }, Enum.EasingStyle.Back)
-                Tween(Knob, 0.09, { Size = UDim2.fromOffset(KD + 3, KD - 1) })
-                task.delay(0.09, function()
-                    if Knob.Parent then
-                        Tween(Knob, 0.15, { Size = UDim2.fromOffset(KD, KD) })
-                    end
-                end)
+                Tween(Knob, 0.16, { Position = KnobPos }, Enum.EasingStyle.Quad)
+                Tween(KnobShadow, 0.16, { Position = ShadowPos }, Enum.EasingStyle.Quad)
             else
                 for _, G in ipairs(Goals) do
                     for Prop, Value in pairs(G[3]) do
@@ -1963,14 +1913,14 @@ do
             BorderSizePixel = 0,
             ClearTextOnFocus = false,
         }, Row)
-        Corner(ValBox, 6)
+        Corner(ValBox, 5)
         local ValStroke = Bevel(ValBox, 1, 0.7, 0.42)
         ChipHover(ValBox)
         ValBox.Focused:Connect(function()
-            Tween(ValStroke, 0.15, { Color = Library.Scheme.AccentColor })
+            Tween(ValStroke, 0.15, { Color = Look.LineHover })
         end)
         ValBox.FocusLost:Connect(function()
-            Tween(ValStroke, 0.2, { Color = Look.Edge })
+            Tween(ValStroke, 0.2, { Color = Look.Line })
         end)
 
         local Hit = New("TextButton", {
@@ -2251,7 +2201,7 @@ do
             TextTruncate = Enum.TextTruncate.AtEnd,
             Text = "-",
         }, Row)
-        Corner(Btn, 7)
+        Corner(Btn, 5)
         Bevel(Btn, 1, 0.7, 0.42)
         ChipHover(Btn)
         New("UIPadding", {
@@ -2437,8 +2387,7 @@ do
             TextSize = 13,
             AutoButtonColor = false,
         }, Row)
-        Corner(Btn, 8)
-        Sheen(Btn, 8, 0.06)
+        Corner(Btn, 5)
         ButtonFx(Btn, Bevel(Btn, 1, 0.1, 0.55))
         Ripple(Btn)
         Btn.Activated:Connect(function()
@@ -2486,14 +2435,14 @@ do
             ClearTextOnFocus = false,
             TextTruncate = Enum.TextTruncate.AtEnd,
         }, Row)
-        Corner(Box, 7)
+        Corner(Box, 5)
         local BoxStroke = Bevel(Box, 1, 0.7, 0.42)
         ChipHover(Box)
         Box.Focused:Connect(function()
-            Tween(BoxStroke, 0.15, { Color = Library.Scheme.AccentColor })
+            Tween(BoxStroke, 0.15, { Color = Look.LineHover })
         end)
         Box.FocusLost:Connect(function()
-            Tween(BoxStroke, 0.2, { Color = Look.Edge })
+            Tween(BoxStroke, 0.2, { Color = Look.Line })
         end)
 
         local Input = { Type = "Input", Value = Config.Default or "" }
@@ -2561,8 +2510,7 @@ do
                 TextSize = 12,
                 AutoButtonColor = false,
             }, Row)
-            Corner(Btn, 8)
-            Sheen(Btn, 8, 0.06)
+            Corner(Btn, 5)
             ButtonFx(Btn, Bevel(Btn, 1, 0.1, 0.55))
             Ripple(Btn)
             Btn.Activated:Connect(function()
@@ -2574,6 +2522,9 @@ do
     local SkinFade = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0.6) })
 
     local function SkinStroke(Line)
+        if Line then
+            return
+        end
         if Line:FindFirstChild("WareSkin") then
             return
         end
@@ -2610,7 +2561,6 @@ do
             ZIndex = 0,
         }, Track)
         New("UICorner", { CornerRadius = UDim.new(0, 12) }, Fill)
-        Shade(Fill, 0.78, 1)
         local Busy = false
         local function Follow()
             if Busy or not Track.Parent then
@@ -2782,7 +2732,7 @@ do
             BackgroundTransparency = 0,
             BorderSizePixel = 0,
         }, Row)
-        Corner(Holder, 8)
+        Corner(Holder, 5)
         Bevel(Holder, 1, 0.7, 0.42)
         New("UIPadding", {
             PaddingLeft = UDim.new(0, 3),
@@ -2803,9 +2753,9 @@ do
         local function Paint()
             for Value, Btn in pairs(Buttons) do
                 local Selected = Value == Segmented.Value
-                Btn.BackgroundColor3 = Selected and Scheme.AccentColor or Color3.new(1, 1, 1)
+                Btn.BackgroundColor3 = Color3.fromRGB(56, 56, 56)
                 Btn.BackgroundTransparency = Selected and 0 or 1
-                Btn.TextColor3 = Selected and Contrast(Scheme.AccentColor) or Look.Dim
+                Btn.TextColor3 = Selected and Look.Text or Look.Dim
             end
         end
 
@@ -2816,11 +2766,11 @@ do
                 BorderSizePixel = 0,
                 AutoButtonColor = false,
                 Text = tostring(Value),
-                Font = Enum.Font.GothamBold,
+                Font = Enum.Font.GothamMedium,
                 TextSize = 12,
                 LayoutOrder = IndexValue,
             }, Holder)
-            Corner(Btn, 6)
+            Corner(Btn, 5)
             Btn.MouseEnter:Connect(function()
                 if Value ~= Segmented.Value then
                     Tween(Btn, 0.12, { BackgroundTransparency = 0.93 })
@@ -3067,7 +3017,7 @@ do
         local function Paint()
             for Name, Item in pairs(Items) do
                 local Selected = Name == List.Value
-                Item.Btn.BackgroundColor3 = Selected and Scheme.AccentColor or Color3.new(1, 1, 1)
+                Item.Btn.BackgroundColor3 = Color3.fromRGB(56, 56, 56)
                 Item.Btn.BackgroundTransparency = Selected and 0.74 or 0.96
                 Item.Line.Transparency = Selected and 0.4 or 1
                 Item.Name.TextColor3 = Selected and Look.Text or Look.Soft
@@ -3099,7 +3049,7 @@ do
                     Text = "",
                     LayoutOrder = IndexValue,
                 }, Frame)
-                Corner(Btn, 7)
+                Corner(Btn, 5)
                 local Line = AccentStroke(Btn, 1, 1)
                 local NameLbl = New("TextLabel", {
                     Size = UDim2.new(1, -140, 1, 0),
@@ -3388,7 +3338,6 @@ local function MakeGroupbox(Column, Order, Name)
         local Txt = tostring(On) .. " ON"
         CountText.Text = Txt
         CountPill.Size = UDim2.fromOffset(TextWidth(Txt, 9, Enum.Font.GothamBold) + 14, 16)
-        CountPill.Visible = On > 0
     end
     local HeadTick = New("Frame", {
         Position = UDim2.fromOffset(5, 8),
@@ -3413,7 +3362,7 @@ local function MakeGroupbox(Column, Order, Name)
     Head.MouseEnter:Connect(function()
         Tween(Chev, 0.15, { BackgroundTransparency = 0.9 })
         if not Box.Collapsed then
-            ChevColor(Library.Scheme.AccentColor, 0.15)
+            ChevColor(Look.Text, 0.15)
         end
     end)
     Head.MouseLeave:Connect(function()
@@ -3512,8 +3461,9 @@ local function MakeGroupbox(Column, Order, Name)
             SortOrder = Enum.SortOrder.LayoutOrder,
         }, Holder)
         New("UIPadding", {
-            PaddingLeft = UDim.new(0, Wide and 12 or 16),
-            PaddingRight = UDim.new(0, Wide and 10 or 12),
+            PaddingTop = UDim.new(0, (Wide and Height > 40) and 4 or 0),
+            PaddingLeft = UDim.new(0, 16),
+            PaddingRight = UDim.new(0, 12),
         }, Holder)
         local Row = New("Frame", {
             Size = UDim2.new(1, 0, 0, Height),
@@ -3961,7 +3911,7 @@ function Library:CreateWindow(WindowInfo)
             Position = UDim2.fromOffset(32, 0),
             Size = UDim2.new(1, -90, 1, 0),
             BackgroundTransparency = 1,
-        Text = string.upper(Title),
+        Text = Title,
         TextColor3 = Look.Text,
             Font = Enum.Font.GothamBold,
             TextSize = 12,
@@ -3974,7 +3924,7 @@ function Library:CreateWindow(WindowInfo)
             Position = UDim2.new(1, -14, 0, 0),
             Size = UDim2.fromOffset(60, 34),
             BackgroundTransparency = 1,
-            Text = "OPEN  +",
+            Text = "Open",
             TextColor3 = Look.Faint,
             Font = Enum.Font.GothamBold,
             TextSize = 10,
@@ -5392,7 +5342,6 @@ function Library:CreateWindow(WindowInfo)
             }, Menu)
             Corner(Body, 8)
             Body.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-            Shade(Body, 1, 0.82)
             Bevel(Body, 1, 0.15, 0.5)
             local BodyScale = New("UIScale", { Scale = 1 }, Body)
             New("UIPadding", {
@@ -6230,13 +6179,13 @@ function Library:CreateWindow(WindowInfo)
         local Rich, Plain = {}, {}
         for _, N in ipairs(Notes or {}) do
             if type(N) == "table" then
-                local TagColor = (N.tag == "NEW") and Hex or "8e8e9a"
+                local TagColor = (N.tag == "NEW") and Hex or "8e8e8e"
                 table.insert(
                     Rich,
                     string.format(
                         '<font color="#%s"><b>%s</b></font>  <font color="#f2f2f6"><b>%s</b></font>\n%s',
                         TagColor,
-                        Esc(N.tag or ""),
+                        Esc((tostring(N.tag or ""):lower():gsub("^%l", string.upper))),
                         Esc(N.title or ""),
                         Esc(N.text or "")
                     )
@@ -6270,7 +6219,7 @@ function Library:CreateWindow(WindowInfo)
             BorderSizePixel = 0,
             ZIndex = 71,
         }, Dim)
-        Corner(Card, 14)
+        Corner(Card, 8)
         local Cs = AccentStroke(Card, 1, 1)
         local Head = New("TextLabel", {
             Position = UDim2.fromOffset(22, 16),
@@ -6294,15 +6243,13 @@ function Library:CreateWindow(WindowInfo)
             BorderSizePixel = 0,
             ZIndex = 72,
         }, Card)
-        Corner(VerPill, 10)
-        Register(VerPill, "BackgroundColor3")
         local VerLbl = New("TextLabel", {
             Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
             Text = VerText,
-            TextColor3 = Scheme.AccentColor:Lerp(Color3.new(1, 1, 1), 0.55),
+            TextColor3 = Look.Dim,
             Font = Enum.Font.GothamMedium,
-            TextSize = 11,
+            TextSize = 12,
             TextTransparency = 1,
             ZIndex = 73,
         }, VerPill)
@@ -6314,14 +6261,6 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             ZIndex = 72,
         }, Card)
-        Register(HLine, "BackgroundColor3")
-        New("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.05),
-                NumberSequenceKeypoint.new(0.7, 0.55),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-        }, HLine)
         local Scroller = New("ScrollingFrame", {
             Position = UDim2.fromOffset(22, 60),
             Size = UDim2.new(1, -44, 1, -120),
@@ -6336,8 +6275,8 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             RichText = true,
             Text = Body,
-            TextColor3 = Color3.fromRGB(196, 196, 206),
-            Font = Enum.Font.GothamSemibold,
+            TextColor3 = Color3.fromRGB(180, 180, 180),
+            Font = Enum.Font.GothamMedium,
             TextSize = 13,
             TextWrapped = true,
             TextXAlignment = Scheme.AlignLeft,
@@ -6359,21 +6298,21 @@ function Library:CreateWindow(WindowInfo)
             TextTransparency = 1,
             ZIndex = 72,
         }, Card)
-        Corner(OkBtn, 9)
+        Corner(OkBtn, 5)
         Register(OkBtn, "BackgroundColor3")
         local OkGlow = AccentStroke(OkBtn, 3, 1)
         OkBtn.MouseEnter:Connect(function()
-            Tween(OkBtn, 0.15, { Size = UDim2.fromOffset(134, 34) })
+            Tween(OkBtn, 0.15, { BackgroundTransparency = 0.2 })
         end)
         OkBtn.MouseLeave:Connect(function()
-            Tween(OkBtn, 0.15, { Size = UDim2.fromOffset(128, 32) })
+            Tween(OkBtn, 0.15, { BackgroundTransparency = 0 })
         end)
         Tween(Dim, 0.3, { BackgroundTransparency = 0.45 })
         Tween(Card, 0.45, { Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundTransparency = 0.02 }, Enum.EasingStyle.Quint)
         Tween(Cs, 0.4, { Transparency = 0.35 })
-        Tween(HLine, 0.4, { BackgroundTransparency = 0.2 })
-        Tween(OkGlow, 0.4, { Transparency = 0.7 })
-        Tween(VerPill, 0.4, { BackgroundTransparency = 0.78 })
+        Tween(HLine, 0.4, { BackgroundTransparency = 0.9 })
+        OkGlow.Transparency = 1
+        VerPill.BackgroundTransparency = 1
         Tween(VerLbl, 0.4, { TextTransparency = 0 })
         Tween(Head, 0.4, { TextTransparency = 0 })
         Tween(BodyLbl, 0.5, { TextTransparency = 0 })
@@ -6658,7 +6597,7 @@ do
                 Position = UDim2.fromOffset(26, 0),
                 Size = UDim2.new(1, -90, 1, 0),
                 BackgroundTransparency = 1,
-                Text = "WARE.GG",
+                Text = "ware.gg",
                 TextColor3 = Scheme.FontColor,
                 Font = Enum.Font.GothamBold,
                 TextSize = 10,
@@ -6669,7 +6608,7 @@ do
                 Position = UDim2.new(1, -12, 0, 0),
                 Size = UDim2.fromOffset(60, 28),
                 BackgroundTransparency = 1,
-                Text = "OPEN  +",
+                Text = "Open",
                 TextColor3 = Color3.fromRGB(150, 150, 150),
                 Font = Enum.Font.GothamBold,
                 TextSize = 9,
