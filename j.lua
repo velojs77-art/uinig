@@ -4020,26 +4020,23 @@ function Library:CreateWindow(WindowInfo)
             end
         end)
 
-    local ProfileBtn = New("TextButton", {
+    local UserRow = New("Frame", {
         Size = UDim2.new(0, Side - 24, 0, 34),
             Position = UDim2.new(0, 12, 1, Compact and -38 or -46),
             BackgroundColor3 = Color3.new(1, 1, 1),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            AutoButtonColor = false,
-            Text = "",
             ZIndex = 3,
     }, Main)
-    Corner(ProfileBtn, 7)
     Divider(12, Height - FootH, Side - 24)
-    local ProfileAv = New("ImageLabel", {
+    local UserIcon = New("ImageLabel", {
             Position = UDim2.fromOffset(6, 4),
             Size = UDim2.fromOffset(26, 26),
             BackgroundColor3 = Color3.fromRGB(30, 30, 30),
             BorderSizePixel = 0,
             ZIndex = 4,
-    }, ProfileBtn)
-    New("UICorner", { CornerRadius = UDim.new(1, 0) }, ProfileAv)
+    }, UserRow)
+    New("UICorner", { CornerRadius = UDim.new(1, 0) }, UserIcon)
     New("TextLabel", {
             Position = UDim2.fromOffset(40, 17),
             Size = UDim2.new(1, -44, 0, 12),
@@ -4051,7 +4048,7 @@ function Library:CreateWindow(WindowInfo)
         TextXAlignment = Scheme.AlignLeft,
             TextTruncate = Enum.TextTruncate.AtEnd,
             ZIndex = 4,
-    }, ProfileBtn)
+    }, UserRow)
     New("TextLabel", {
             Position = UDim2.fromOffset(40, 4),
             Size = UDim2.new(1, -44, 0, 14),
@@ -4063,26 +4060,16 @@ function Library:CreateWindow(WindowInfo)
         TextXAlignment = Scheme.AlignLeft,
             TextTruncate = Enum.TextTruncate.AtEnd,
             ZIndex = 4,
-    }, ProfileBtn)
+    }, UserRow)
         task.spawn(function()
             for _ = 1, 40 do
             if AvatarImage ~= "" then
-                ProfileAv.Image = AvatarImage
+                UserIcon.Image = AvatarImage
                     return
                 end
                 task.wait(0.25)
             end
         end)
-    ProfileBtn.MouseEnter:Connect(function()
-        Tween(ProfileBtn, 0.15, { BackgroundTransparency = 0.96 })
-    end)
-    ProfileBtn.MouseLeave:Connect(function()
-        Tween(ProfileBtn, 0.2, { BackgroundTransparency = 1 })
-    end)
-    ProfileBtn.Activated:Connect(function()
-            Library:ShowProfile()
-        end)
-
     local Indicator = New("Frame", {
             Size = UDim2.fromOffset(3, 14),
         Position = UDim2.fromOffset(17, TabTop + math.floor((TabH - 14) / 2)),
@@ -5811,221 +5798,6 @@ function Library:CreateWindow(WindowInfo)
                 end
             end)
         end
-
-    do
-        local StatBase = {}
-        local function LeaderStat(Name)
-            local Char = LocalPlayer and LocalPlayer.Character
-            local Ls = Char and Char:FindFirstChild("leaderstats")
-            if not Ls then
-                local PlayerGui = LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
-                Ls = PlayerGui and PlayerGui:FindFirstChild("leaderstats")
-            end
-            if Ls then
-                local V = Ls:FindFirstChild(Name)
-                if V and V:IsA("ValueBase") and type(V.Value) == "number" then
-                    if StatBase[Name] == nil then StatBase[Name] = V.Value end
-                    return V.Value - StatBase[Name]
-                end
-            end
-            return nil
-        end
-        function Library:GetSessionStats()
-            local Sess = Library.Session or { T0 = tick(), Kills = 0, Deaths = 0 }
-            local K = LeaderStat("Kills") or Sess.Kills or 0
-            local D = LeaderStat("Deaths") or Sess.Deaths or 0
-            return math.floor(tick() - (Sess.T0 or tick())), K, D
-        end
-    end
-
-    function Library:ShowProfile()
-        if Main:FindFirstChild(Library.GuiNames.Profile) then return end
-        local Dim = New("TextButton", {
-            Name = Library.GuiNames.Profile,
-            Size = UDim2.new(1, 0, 1, 0),
-            BackgroundColor3 = Color3.new(0, 0, 0),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            AutoButtonColor = false,
-            Text = "",
-            ZIndex = 70,
-        }, Main)
-        Corner(Dim, 12)
-        local Card = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, 0, 0.5, 26),
-            Size = UDim2.fromOffset(340, 286),
-            BackgroundColor3 = Color3.fromRGB(24, 24, 24),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = 71,
-        }, Dim)
-        Corner(Card, 14)
-        local Cs = AccentStroke(Card, 1, 1)
-        local FadeList = {}
-        local function Fade(Inst, Prop, Shown)
-            table.insert(FadeList, { Inst, Prop, Shown })
-            Inst[Prop] = 1
-        end
-        local Av = New("ImageLabel", {
-            Position = UDim2.fromOffset(22, 22),
-            Size = UDim2.fromOffset(68, 68),
-            BackgroundColor3 = Color3.fromRGB(30, 30, 30),
-            BorderSizePixel = 0,
-            Image = Library.AvatarImage or "",
-            ImageTransparency = 1,
-            ZIndex = 72,
-        }, Card)
-        New("UICorner", { CornerRadius = UDim.new(1, 0) }, Av)
-        local Avs = New("UIStroke", { Color = Scheme.AccentColor, Thickness = 2, Transparency = 1 }, Av)
-        Register(Avs, "Color")
-        Fade(Av, "ImageTransparency", 0)
-        Fade(Av, "BackgroundTransparency", 0)
-        table.insert(FadeList, { Avs, "Transparency", 0 })
-        local NameL = New("TextLabel", {
-            Position = UDim2.fromOffset(104, 28),
-            Size = UDim2.new(1, -126, 0, 26),
-            BackgroundTransparency = 1,
-            Text = LocalPlayer.DisplayName,
-            TextColor3 = Look.Text,
-            Font = Enum.Font.GothamBold,
-            TextSize = 19,
-            TextXAlignment = Scheme.AlignLeft,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            ZIndex = 72,
-        }, Card)
-        Fade(NameL, "TextTransparency", 0)
-        local UserL = New("TextLabel", {
-            Position = UDim2.fromOffset(104, 56),
-            Size = UDim2.new(1, -126, 0, 18),
-            BackgroundTransparency = 1,
-            Text = "@" .. LocalPlayer.Name,
-            TextColor3 = Look.Dim,
-            Font = Enum.Font.GothamMedium,
-            TextSize = 12,
-            TextXAlignment = Scheme.AlignLeft,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            ZIndex = 72,
-        }, Card)
-        Fade(UserL, "TextTransparency", 0)
-        local Line = New("Frame", {
-            Position = UDim2.fromOffset(22, 108),
-            Size = UDim2.new(1, -44, 0, 1),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            ZIndex = 72,
-        }, Card)
-        Register(Line, "BackgroundColor3")
-        New("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.1),
-                NumberSequenceKeypoint.new(0.7, 0.55),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-        }, Line)
-        Fade(Line, "BackgroundTransparency", 0.2)
-        local ValueLabels = {}
-        local Tiles = { { "SESSION", 22, 122 }, { "K/D", 176, 122 }, { "KILLS", 22, 178 }, { "DEATHS", 176, 178 } }
-        for _, T in ipairs(Tiles) do
-            local Tile = New("Frame", {
-                Position = UDim2.fromOffset(T[2], T[3]),
-                Size = UDim2.fromOffset(142, 48),
-                BackgroundColor3 = Color3.new(1, 1, 1),
-                BorderSizePixel = 0,
-                ZIndex = 72,
-            }, Card)
-            Corner(Tile, 9)
-            Register(Tile, "BackgroundColor3")
-            local Ts = AccentStroke(Tile, 1, 1)
-            Fade(Tile, "BackgroundTransparency", 0.86)
-            table.insert(FadeList, { Ts, "Transparency", 0.7 })
-            local Cap = New("TextLabel", {
-                Position = UDim2.fromOffset(12, 6),
-                Size = UDim2.new(1, -24, 0, 14),
-                BackgroundTransparency = 1,
-                Text = T[1],
-                TextColor3 = Look.Faint,
-                Font = Enum.Font.GothamBold,
-                TextSize = 10,
-                TextXAlignment = Scheme.AlignLeft,
-                ZIndex = 73,
-            }, Tile)
-            Fade(Cap, "TextTransparency", 0)
-            local Val = New("TextLabel", {
-                Position = UDim2.fromOffset(12, 21),
-                Size = UDim2.new(1, -24, 0, 22),
-                BackgroundTransparency = 1,
-                Text = "-",
-                TextColor3 = Look.Text,
-                Font = Enum.Font.GothamBold,
-                TextSize = 18,
-                TextXAlignment = Scheme.AlignLeft,
-                ZIndex = 73,
-            }, Tile)
-            Fade(Val, "TextTransparency", 0)
-            ValueLabels[T[1]] = Val
-        end
-        local CloseBtn = New("TextButton", {
-            AnchorPoint = Vector2.new(0.5, 1),
-            Position = UDim2.new(0.5, 0, 1, -16),
-            Size = UDim2.fromOffset(120, 30),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            AutoButtonColor = false,
-            Text = "Close",
-            TextColor3 = Look.Text,
-            Font = Enum.Font.GothamMedium,
-            TextSize = 13,
-            ZIndex = 72,
-        }, Card)
-        Corner(CloseBtn, 9)
-        Register(CloseBtn, "BackgroundColor3")
-        local CloseLine = AccentStroke(CloseBtn, 1, 1)
-        Fade(CloseBtn, "BackgroundTransparency", 0.84)
-        Fade(CloseBtn, "TextTransparency", 0)
-        table.insert(FadeList, { CloseLine, "Transparency", 0.5 })
-        CloseBtn.MouseEnter:Connect(function()
-            Tween(CloseBtn, 0.15, { BackgroundTransparency = 0.7 })
-            Tween(CloseLine, 0.15, { Transparency = 0.1 })
-        end)
-        CloseBtn.MouseLeave:Connect(function()
-            Tween(CloseBtn, 0.2, { BackgroundTransparency = 0.84 })
-            Tween(CloseLine, 0.2, { Transparency = 0.5 })
-        end)
-        Tween(Dim, 0.3, { BackgroundTransparency = 0.45 })
-        Tween(Card, 0.45, { Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundTransparency = 0.02 }, Enum.EasingStyle.Quint)
-        Tween(Cs, 0.4, { Transparency = 0.35 })
-        for _, F in ipairs(FadeList) do
-            Tween(F[1], 0.45, { [F[2]] = F[3] })
-        end
-        local Closed = false
-        local function DoClose()
-            if Closed then return end
-            Closed = true
-            Tween(Card, 0.25, { Position = UDim2.new(0.5, 0, 0.5, 20), BackgroundTransparency = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-            Tween(Cs, 0.2, { Transparency = 1 })
-            for _, F in ipairs(FadeList) do
-                Tween(F[1], 0.2, { [F[2]] = 1 })
-            end
-            Tween(Dim, 0.3, { BackgroundTransparency = 1 })
-            task.delay(0.35, function() Dim:Destroy() end)
-        end
-        CloseBtn.Activated:Connect(DoClose)
-        Dim.Activated:Connect(DoClose)
-        task.spawn(function()
-            while not Closed and Dim.Parent do
-                if Av.Image == "" and Library.AvatarImage then
-                    Av.Image = Library.AvatarImage
-                end
-                local Secs, K, D = Library:GetSessionStats()
-                ValueLabels["SESSION"].Text = string.format("%02d:%02d:%02d", math.floor(Secs / 3600), math.floor(Secs / 60) % 60, Secs % 60)
-                ValueLabels["KILLS"].Text = tostring(K)
-                ValueLabels["DEATHS"].Text = tostring(D)
-                ValueLabels["K/D"].Text = string.format("%.2f", D == 0 and K or K / D)
-                task.wait(0.5)
-            end
-        end)
-    end
 
     if WindowInfo.Footer then
         BrandSub.Text = (tostring(WindowInfo.Footer):gsub("^[Vv]ersion:%s*", "v"))
