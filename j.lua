@@ -41,8 +41,7 @@ local Library = {
     NotifySide = "Right",
     Toggled = true,
     Unloaded = false,
-    GlowIntensity = 0,
-    CursorLight = false,
+    GlassValue = 0.05,
     ForceCheckbox = false,
     ShowToggleFrameInKeybinds = true,
     ToggleKeybind = Enum.KeyCode.RightControl,
@@ -643,17 +642,6 @@ function Library:SetTheme(MainColor, AccentColor)
         end
     end
 
-function Library:SetGlow(Value)
-    Library.GlowIntensity = tonumber(Value) or 1
-    if Library.ApplyGlow then
-        Library.ApplyGlow()
-    end
-end
-
-function Library:SetCursorLight(Value)
-    Library.CursorLight = Value and true or false
-end
-
 function Library:SetNotifySide(Side)
     Library.NotifySide = Side or "Right"
     if Library.NotifyHolder then
@@ -668,7 +656,7 @@ function Library:SetNotifySide(Side)
 end
 
 local function GlassAlpha(Base)
-    local V = Library.GlassValue or 0
+    local V = Library.GlassValue or 0.05
     return V + (1 - V) * Base
 end
 
@@ -3572,7 +3560,7 @@ function Library:CreateWindow(WindowInfo)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(Width, Height),
         BackgroundColor3 = Scheme.MainColor,
-            BackgroundTransparency = 0,
+            BackgroundTransparency = Library.GlassValue,
             BorderSizePixel = 0,
             Active = true,
         ClipsDescendants = true,
@@ -3584,27 +3572,10 @@ function Library:CreateWindow(WindowInfo)
     end)
 
     local MainStroke = New("UIStroke", {
-        Color = Color3.new(1, 1, 1),
+        Color = Color3.fromRGB(42, 42, 42),
         Thickness = 1,
-        Transparency = 0,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
     }, Main)
-    local EdgeGrad = New("UIGradient", { Rotation = 35 }, MainStroke)
-    local function PaintEdge()
-        local Band = math.clamp((Library.GlowIntensity or 1) * 2.2, 0, 1)
-        local Acc = Scheme.AccentColor
-        local Base = Color3.fromRGB(39, 39, 39):Lerp(Acc, 0.4 * Band)
-        local Hi = Base:Lerp(Acc:Lerp(Color3.new(1, 1, 1), 0.3), Band)
-        EdgeGrad.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Base),
-            ColorSequenceKeypoint.new(0.3, Base),
-            ColorSequenceKeypoint.new(0.5, Hi),
-            ColorSequenceKeypoint.new(0.7, Base),
-            ColorSequenceKeypoint.new(1, Base),
-        })
-    end
-    PaintEdge()
-    table.insert(Library.AccentHooks, PaintEdge)
 
     local function Divider(X, Y, W, H)
         return New("Frame", {
@@ -3633,26 +3604,12 @@ function Library:CreateWindow(WindowInfo)
             SliceCenter = Rect.new(49, 49, 450, 450),
             ZIndex = 0,
     }, Gui)
-    local Halo = New("ImageLabel", {
-            Name = "Halo",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundTransparency = 1,
-            Image = "rbxassetid://6014261993",
-            ImageTransparency = 1,
-            ScaleType = Enum.ScaleType.Slice,
-            SliceCenter = Rect.new(49, 49, 450, 450),
-            ZIndex = 0,
-    }, Gui)
-    Register(Halo, "ImageColor3")
 
     local function SyncShadow()
         local Abs = Main.AbsoluteSize
         Shadow.Size = UDim2.fromOffset(Abs.X + 64, Abs.Y + 64)
         Shadow.Position = Main.Position
         Shadow.Visible = Main.Visible
-        Halo.Size = UDim2.fromOffset(Abs.X + 44, Abs.Y + 44)
-        Halo.Position = Main.Position
-        Halo.Visible = Main.Visible
     end
     GiveSignal(Main:GetPropertyChangedSignal("AbsoluteSize"), SyncShadow)
     GiveSignal(Main:GetPropertyChangedSignal("Position"), SyncShadow)
@@ -3660,70 +3617,8 @@ function Library:CreateWindow(WindowInfo)
     SyncShadow()
     table.insert(Library.PrimaryRegs, Main)
 
-    local TopGlow = New("Frame", {
-            Size = UDim2.new(1, -4, 0, 150),
-            Position = UDim2.fromOffset(2, 2),
-            BorderSizePixel = 0,
-    }, Main)
-    Corner(TopGlow, 10)
-    local TopGlowGrad = New("UIGradient", { Rotation = 90 }, TopGlow)
-    Register(TopGlow, "BackgroundColor3")
-    local BottomGlow = New("Frame", {
-            Size = UDim2.new(1, -4, 0, 130),
-            Position = UDim2.new(0, 2, 1, -132),
-            BorderSizePixel = 0,
-    }, Main)
-    Corner(BottomGlow, 10)
-    local BottomGlowGrad = New("UIGradient", { Rotation = 90 }, BottomGlow)
-    Register(BottomGlow, "BackgroundColor3")
-
-    local function ApplyGlow()
-        local Intensity = math.clamp((Library.GlowIntensity or 1) * 0.4, 0, 1)
-        TopGlowGrad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, math.clamp(1 - 0.34 * Intensity, 0, 1)),
-            NumberSequenceKeypoint.new(0.45, math.clamp(1 - 0.12 * Intensity, 0, 1)),
-            NumberSequenceKeypoint.new(1, 1),
-        })
-        BottomGlowGrad.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.55, math.clamp(1 - 0.1 * Intensity, 0, 1)),
-            NumberSequenceKeypoint.new(1, math.clamp(1 - 0.3 * Intensity, 0, 1)),
-        })
-        PaintEdge()
-    end
-    Library.ApplyGlow = ApplyGlow
-    ApplyGlow()
-
-    GiveSignal(RunService.Heartbeat, function()
-        if Main.Visible then
-            local T = os.clock()
-            EdgeGrad.Rotation = (T * 20) % 360
-        end
-    end)
-
     Library.PlaySheen = function() end
 
-    local SpotHolder = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(0, 0),
-            BackgroundTransparency = 1,
-            Visible = false,
-    }, Main)
-    local SpotRings = {}
-    for Index = 1, 8 do
-        local Diam = 50 + Index * 42
-        local Ring = New("Frame", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(0, 0),
-            Size = UDim2.fromOffset(Diam, Diam),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-        }, SpotHolder)
-        New("UICorner", { CornerRadius = UDim.new(1, 0) }, Ring)
-        Register(Ring, "BackgroundColor3")
-        SpotRings[Index] = Ring
-    end
-    local SpotX, SpotY, SpotS = 0, 0, 0
 
     local BrandPre = string.match(Title, "^[^%.]+") or Title
     local BrandRest = string.sub(Title, #BrandPre + 1)
@@ -3853,31 +3748,47 @@ function Library:CreateWindow(WindowInfo)
     local CollapseBtn = Light(28, Color3.fromRGB(252, 190, 57))
     Light(43)
 
-    local MoveIcon = New("Frame", {
-        Position = UDim2.new(1, -31, 0, math.floor(Top / 2) - 7),
-        Size = UDim2.fromOffset(14, 14),
+    local SizeBtn = New("TextButton", {
+        Position = UDim2.new(1, -38, 0, math.floor(Top / 2) - 14),
+        Size = UDim2.fromOffset(28, 28),
+        BackgroundColor3 = Color3.new(1, 1, 1),
         BackgroundTransparency = 1,
-        ZIndex = 4,
+        BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
+        ZIndex = 6,
     }, Main)
-    local function MovePart(X, Y, W, H, Rot)
-        New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(X, Y),
-            Size = UDim2.fromOffset(W, H),
-            Rotation = Rot or 0,
-            BackgroundColor3 = Look.Faint,
-            BorderSizePixel = 0,
-            ZIndex = 4,
-        }, MoveIcon)
-    end
-    MovePart(7, 7, 12, 1.5)
-    MovePart(7, 7, 1.5, 12)
+    Corner(SizeBtn, 5)
+    local SizeParts = {}
     for _, P in ipairs({
-        { 5.7, 2, -45 }, { 8.3, 2, 45 }, { 5.7, 12, 45 }, { 8.3, 12, -45 },
-        { 2, 5.7, -45 }, { 2, 8.3, 45 }, { 12, 5.7, 45 }, { 12, 8.3, -45 },
+        { 14, 14, 13, 1.5, -45 },
+        { 16.5, 9, 6, 1.5, 0 }, { 19, 11.5, 1.5, 6, 0 },
+        { 11.5, 19, 6, 1.5, 0 }, { 9, 16.5, 1.5, 6, 0 },
     }) do
-        MovePart(P[1], P[2], 4, 1.5, P[3])
+        SizeParts[#SizeParts + 1] = New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromOffset(P[1], P[2]),
+            Size = UDim2.fromOffset(P[3], P[4]),
+            Rotation = P[5],
+            BackgroundColor3 = Look.Dim,
+            BorderSizePixel = 0,
+            ZIndex = 7,
+        }, SizeBtn)
     end
+    local function SizeColor(Color)
+        for _, Part in ipairs(SizeParts) do
+            Tween(Part, 0.12, { BackgroundColor3 = Color })
+        end
+    end
+    SizeBtn.MouseEnter:Connect(function()
+        SizeColor(Look.Text)
+    end)
+    SizeBtn.MouseLeave:Connect(function()
+        if not Library.Resizing then
+            SizeColor(Look.Dim)
+        end
+    end)
+    AttachTooltip(SizeBtn, "Drag to resize the menu.")
 
     local Mini = New("TextButton", {
             AnchorPoint = Vector2.new(1, 0),
@@ -3956,6 +3867,31 @@ function Library:CreateWindow(WindowInfo)
             end
         end)
 
+    SizeBtn.InputBegan:Connect(function(Input)
+        local Kind = Input.UserInputType
+        if Kind ~= Enum.UserInputType.MouseButton1 and Kind ~= Enum.UserInputType.Touch then
+            return
+        end
+        local StartIn, StartS = Input.Position, Scale.Scale
+        local StartX, StartY = TargetX, TargetY
+        local Vp = workspace.CurrentCamera.ViewportSize
+        local Fit = math.max(0.5, math.min((Vp.X - 16) / Width, (Vp.Y - 16) / Height))
+        local Most = math.max(0.6, math.min(1.4, Fit))
+        Library.Resizing = StartS
+        Library.WinDrag = function(Pos)
+            local Delta = Pos - StartIn
+            local S = math.clamp(StartS + (Delta.X / Width - Delta.Y / Height) / 2, 0.6, Most)
+            Library.Resizing = S
+            Library.BaseScale = S
+            Library.UserScale = S
+            Scale.Scale = S
+            TargetX = StartX + (S - StartS) * Width / 2
+            TargetY = StartY - (S - StartS) * Height / 2
+            CurrentX, CurrentY = TargetX, TargetY
+            Main.Position = UDim2.new(PosScaleX, CurrentX, PosScaleY, CurrentY)
+        end
+    end)
+
     GiveSignal(UserInputService.InputChanged, function(Input)
         if Library.WinDrag and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
             Library.WinDrag(Input.Position)
@@ -3964,6 +3900,16 @@ function Library:CreateWindow(WindowInfo)
     GiveSignal(UserInputService.InputEnded, function(Input)
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
             Library.WinDrag = nil
+            local S = Library.Resizing
+            if S then
+                Library.Resizing = nil
+                SizeColor(Look.Dim)
+                S = math.floor(S * 100 + 0.5) / 100
+                Library:SetScale(S)
+                if Library.OnResize then
+                    SafeCall(Library.OnResize, S)
+                end
+            end
         end
     end)
 
@@ -3971,32 +3917,6 @@ function Library:CreateWindow(WindowInfo)
         if not Main.Visible then
                 return
             end
-        local AbsPos, AbsSize = Main.AbsolutePosition, Main.AbsoluteSize
-        local Mouse = UserInputService:GetMouseLocation()
-        local ScaleValue = Scale.Scale
-        local Glow = Library.GlowIntensity or 1
-        Halo.ImageTransparency = math.clamp(1 - Glow * (0.55 + 0.12 * math.sin(os.clock() * 1.8)), 0, 1)
-
-        local Inside = Mouse.X >= AbsPos.X
-            and Mouse.X <= AbsPos.X + AbsSize.X
-            and Mouse.Y >= AbsPos.Y
-            and Mouse.Y <= AbsPos.Y + AbsSize.Y
-        local Want = (Library.CursorLight and Inside and UserInputService.MouseEnabled) and 1 or 0
-        SpotS = SpotS + (Want - SpotS) * (1 - math.exp(-Dt * 9))
-        if SpotS < 0.01 then
-            SpotHolder.Visible = false
-        else
-            local RelX, RelY = (Mouse.X - AbsPos.X) / ScaleValue, (Mouse.Y - AbsPos.Y) / ScaleValue
-            SpotX = SpotX + (RelX - SpotX) * (1 - math.exp(-Dt * 14))
-            SpotY = SpotY + (RelY - SpotY) * (1 - math.exp(-Dt * 14))
-            SpotHolder.Position = UDim2.fromOffset(SpotX, SpotY)
-            SpotHolder.Visible = true
-            local Fade = 1 - 0.03 * SpotS * math.clamp(Glow, 0, 1.5)
-            for _, Ring in ipairs(SpotRings) do
-                Ring.BackgroundTransparency = Fade
-                end
-            end
-
         if CurrentX ~= TargetX or CurrentY ~= TargetY then
             local Alpha = 1 - math.exp(-Dt * 22)
             CurrentX = CurrentX + (TargetX - CurrentX) * Alpha
