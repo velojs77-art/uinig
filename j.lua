@@ -3945,6 +3945,10 @@ function Library:CreateWindow(WindowInfo)
         local MaxX, MaxY = math.max(Vp.X + Ws / 2 - 80, MinX), math.max(Vp.Y - 44 + Hs / 2, MinY)
         return math.clamp(Ox + X, MinX, MaxX) - Ox, math.clamp(Oy + Y, MinY, MaxY) - Oy
     end
+    function Library.PlaceWin(X, Y)
+        TargetX, TargetY, CurrentX, CurrentY = X, Y, X, Y
+        Main.Position = UDim2.new(PosScaleX, X, PosScaleY, Y)
+    end
     function Library.Refit()
         local Vp = ViewSize()
         local Fit = math.max(0.5, math.min((Vp.X - 16) / Width, (Vp.Y - 16) / Height))
